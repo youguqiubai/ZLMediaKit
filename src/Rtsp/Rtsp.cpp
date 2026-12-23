@@ -401,7 +401,9 @@ public:
         };
         GET_CONFIG_FUNC(uint16_t, s_min_port, RtpProxy::kPortRange, [](const string &str) { return func(str, 0); });
         GET_CONFIG_FUNC(uint16_t, s_max_port, RtpProxy::kPortRange, [](const string &str) { return func(str, 1); });
-        assert(s_max_port >= s_min_port + 36 - 1);
+        // 本地补丁：放宽端口池最小容量限制（原为 36 个端口），允许 30020-30050 这类较小端口段
+        // Local patch: relax the minimum port-pool size check (was 36 ports) so a smaller range such as 30020-30050 is accepted
+        assert(s_max_port > s_min_port);
         setRange((s_min_port + 1) / 2, s_max_port / 2);
     }
 

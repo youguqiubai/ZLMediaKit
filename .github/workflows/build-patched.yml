@@ -1,0 +1,58 @@
+name: Build patched ZLM image (port-range 30050)
+
+on:
+  push:
+    branches:
+      - portfix-30050
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Init submodules (github mirrors)
+        run: mv -f .gitmodules_github .gitmodules && git submodule sync && git submodule update --init
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log into GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          platforms: linux/amd64
+          tags: ghcr.io/youguqiubai/zlmediakit:master-portfix-30050
+          build-args: MODEL=Release
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Export image tar for offline delivery
+        run: |
+          docker pull ghcr.io/youguqiubai/zlmediakit:master-portfix-30050
+          docker save ghcr.io/youguqiubai/zlmediakit:master-portfix-30050 | gzip -1 > /tmp/zlmediakit-patched.tar.gz
+          ls -lh /tmp/zlmediakit-patched.tar.gz
+
+      - name: Upload image tar artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: zlmediakit-patched-image
+          path: /tmp/zlmediakit-patched.tar.gz
+          compression-level: 0
+          retention-days: 7
